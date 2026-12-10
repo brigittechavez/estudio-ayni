@@ -68,6 +68,24 @@ jobs:
           # Cada comprobación fallida aparece como anotación en GitHub.
           grep -A1 -E "^\[MAL\]|^ERROR" verificar.txt | sed 's/^/::error title=verificar::/'
           exit $estado
+      - name: Diagnóstico de tipos (temporal)
+        if: failure()
+        working-directory: app
+        run: |
+          python - <<'PY'
+          import pyodbc, locale
+          from conexion_db import cargar_configuracion_db, cadena_conexion
+          import os; os.chdir("..")
+          cfg = cargar_configuracion_db()
+          c = pyodbc.connect(cadena_conexion(cfg), autocommit=True)
+          print(f"::error::pyodbc {pyodbc.version} driver {c.getinfo(pyodbc.SQL_DRIVER_VER)} locale {locale.setlocale(locale.LC_ALL)}")
+          for q in ["SELECT CAST(1.5 AS DECIMAL(10,2))", "SELECT CAST(N'abc' AS NVARCHAR(400))",
+                    "SELECT CAST('2026-12-10' AS DATE)", "EXEC api.usp_ficha_cliente @codigo_cliente = N'CLI-011'"]:
+              try:
+                  print(f"::error::OK {q[:40]} -> {c.cursor().execute(q).fetchall()[:1]}")
+              except Exception as e:
+                  print(f"::error::FALLA {q[:40]} -> {type(e).__name__} {e.args}")
+          PY
       - name: Pruebas con la base activa
         run: python -m pytest pruebas -v
       - name: Registros de la base si algo falla
