@@ -37,13 +37,19 @@ jobs:
           cache: pip
       - name: Instalar ODBC Driver 18 si falta
         run: |
-          if ! odbcinst -q -d | grep -q "ODBC Driver 18 for SQL Server"; then
-            curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg
-            echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-prod.gpg] https://packages.microsoft.com/ubuntu/$(lsb_release -rs)/prod $(lsb_release -cs) main" \
-              | sudo tee /etc/apt/sources.list.d/mssql-release.list
-            sudo apt-get update
-            sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+          if odbcinst -q -d 2>/dev/null | grep -q "ODBC Driver 18 for SQL Server"; then
+            echo "ODBC Driver 18 ya instalado"
+            exit 0
           fi
+          # El runner suele traer ya el repositorio de Microsoft; agregarlo de nuevo con otra llave rompe apt.
+          if ! grep -rqs "packages.microsoft.com" /etc/apt/sources.list /etc/apt/sources.list.d/; then
+            curl -fsSL -o /tmp/packages-microsoft-prod.deb \
+              "https://packages.microsoft.com/config/ubuntu/$(lsb_release -rs)/packages-microsoft-prod.deb"
+            sudo dpkg -i /tmp/packages-microsoft-prod.deb
+          fi
+          sudo apt-get update
+          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18 unixodbc
+          odbcinst -q -d
       - name: Instalar dependencias
         run: pip install -r requirements.txt
       - name: Generar .env con contraseñas aleatorias (sin Azure)
@@ -58,7 +64,7 @@ jobs:
         run: python -m pytest pruebas -v
       - name: Registros de la base si algo falla
         if: failure()
-        run: docker compose logs
+        run: test -f .env && docker compose logs || echo "La base no llegó a crearse"
       - name: Apagar
         if: always()
-        run: docker compose down -v
+        run: test -f .env && docker compose down -v || true
