@@ -68,32 +68,33 @@ jobs:
           # Cada comprobación fallida aparece como anotación en GitHub.
           grep -A1 -E "^\[MAL\]|^ERROR" verificar.txt | sed 's/^/::error title=verificar::/'
           exit $estado
-      - name: Diagnóstico de tipos (temporal)
+      - name: Diagnóstico (temporal)
         if: failure()
-        working-directory: app
+        env:
+          PYTHONUTF8: "1"
         run: |
-          python - <<'PY'
-          import os, traceback; os.chdir("..")
+          cat > /tmp/diag.py <<'PY'
+          import sys
+          sys.path.insert(0, "app")
           import pyodbc
+          pyodbc.pooling = sys.argv[1] == "pooling"
+          import ejecutor_sql, verificacion
+          Original = ejecutor_sql.ErrorDeDatos
+          class ErrorDetallado(Original):
+              def __init__(self, msg):
+                  super().__init__(f"{msg} {sys.exc_info()[1]!r}")
+          ejecutor_sql.ErrorDeDatos = ErrorDetallado
           from ajustes import cargar_ajustes
-          from catalogo import Catalogo
-          from conexion_db import cargar_configuracion_db, conectar
-          negocio, _ = cargar_ajustes()
-          cat = Catalogo(negocio)
-          cfg = cargar_configuracion_db()
-          for nombre in ("ficha_cliente", "honorarios", "obligaciones"):
-              op = cat.operaciones[nombre]
-              ll = cat.validar(nombre, op.definicion.ejemplo)
-              paso = "conectar"
-              try:
-                  with conectar(cfg) as cx:
-                      paso = "execute"; cur = cx.cursor(); cur.execute(op.sentencia, ll.argumentos)
-                      paso = "description"; cols = [c[0] for c in cur.description]
-                      paso = f"fetchmany({op.maximo_filas})"; filas = cur.fetchmany(op.maximo_filas)
-                  print(f"::error::OK {nombre} args={ll.argumentos!r} -> {len(filas)} filas")
-              except Exception as e:
-                  print(f"::error::FALLA {nombre} en {paso} args={ll.argumentos!r} sentencia={op.sentencia} -> {type(e).__name__} {e.args}")
+          from conexion_db import cargar_configuracion_db
+          negocio, seguridad = cargar_ajustes()
+          informe = verificacion.verificar(negocio, seguridad, cargar_configuracion_db())
+          malos = [f"{t}: {d}" for ok, t, d in informe if not ok]
+          print(f"::error::[{sys.argv[1]}] {len(informe) - len(malos)}/{len(informe)} correctas")
+          for m in malos:
+              print(f"::error::[{sys.argv[1]}] {m[:600]}")
           PY
+          python /tmp/diag.py pooling || true
+          python /tmp/diag.py sin_pooling || true
       - name: Pruebas con la base activa
         run: python -m pytest pruebas -v
       - name: Registros de la base si algo falla
