@@ -52,9 +52,14 @@ class EjecutorSQL:
         try:
             with conectar(self.cfg) as conexion:
                 cursor = conexion.cursor()
-                cursor.execute(operacion.sentencia, llamada.argumentos)
-                columnas = [c[0] for c in cursor.description]
-                registros = cursor.fetchmany(operacion.maximo_filas)
+                try:
+                    cursor.execute(operacion.sentencia, llamada.argumentos)
+                    columnas = [c[0] for c in cursor.description]
+                    registros = cursor.fetchmany(operacion.maximo_filas)
+                finally:
+                    # Descarta las filas no leídas. Sin esto, en Linux (unixODBC) la conexión
+                    # vuelve al pool "ocupada" y la siguiente consulta falla con HY000.
+                    cursor.close()
         except pyodbc.Error as exc:
             mensaje = str(exc.args[-1])
             if any(codigo in mensaje for codigo in ERRORES_DE_VALIDACION):

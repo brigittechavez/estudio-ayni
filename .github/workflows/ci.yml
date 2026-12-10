@@ -68,33 +68,6 @@ jobs:
           # Cada comprobación fallida aparece como anotación en GitHub.
           grep -A1 -E "^\[MAL\]|^ERROR" verificar.txt | sed 's/^/::error title=verificar::/'
           exit $estado
-      - name: Diagnóstico (temporal)
-        if: failure()
-        env:
-          PYTHONUTF8: "1"
-        run: |
-          cat > /tmp/diag.py <<'PY'
-          import sys
-          sys.path.insert(0, "app")
-          import pyodbc
-          pyodbc.pooling = sys.argv[1] == "pooling"
-          import ejecutor_sql, verificacion
-          Original = ejecutor_sql.ErrorDeDatos
-          class ErrorDetallado(Original):
-              def __init__(self, msg):
-                  super().__init__(f"{msg} {sys.exc_info()[1]!r}")
-          ejecutor_sql.ErrorDeDatos = ErrorDetallado
-          from ajustes import cargar_ajustes
-          from conexion_db import cargar_configuracion_db
-          negocio, seguridad = cargar_ajustes()
-          informe = verificacion.verificar(negocio, seguridad, cargar_configuracion_db())
-          malos = [f"{t}: {d}" for ok, t, d in informe if not ok]
-          print(f"::error::[{sys.argv[1]}] {len(informe) - len(malos)}/{len(informe)} correctas")
-          for m in malos:
-              print(f"::error::[{sys.argv[1]}] {m[:600]}")
-          PY
-          python /tmp/diag.py pooling || true
-          python /tmp/diag.py sin_pooling || true
       - name: Pruebas con la base activa
         run: python -m pytest pruebas -v
       - name: Registros de la base si algo falla

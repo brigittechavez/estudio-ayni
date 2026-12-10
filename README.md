@@ -116,7 +116,7 @@ Proyecto desarrollado en el curso de NLP de la maestría.
   - Los tres documentos fuente.
   - Adaptación de la interfaz.
   - Despliegue y evidencias.
-  - Pipeline de CI.
+  - Pipeline de CI, que además destapó un bug del motor que solo aparece en Linux: el ejecutor SQL no cerraba el cursor, la conexión volvía al pool con filas sin leer y la siguiente consulta fallaba (`Connection is busy with results for another command`). Lo corregí en `app/ejecutor_sql.py`.
 
 ## Limitaciones
 
