@@ -11,8 +11,8 @@ jobs:
     name: Configuración y pruebas unitarias
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -30,8 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     needs: configuracion
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
           cache: pip
@@ -59,7 +59,15 @@ jobs:
           docker compose up -d
           docker compose wait db-init
       - name: Verificar permisos, columnas y contrato
-        run: python main.py verificar
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          set +e
+          python main.py verificar | tee verificar.txt
+          estado=${PIPESTATUS[0]}
+          # Cada comprobación fallida aparece como anotación en GitHub.
+          grep -A1 -E "^\[MAL\]|^ERROR" verificar.txt | sed 's/^/::error title=verificar::/'
+          exit $estado
       - name: Pruebas con la base activa
         run: python -m pytest pruebas -v
       - name: Registros de la base si algo falla
