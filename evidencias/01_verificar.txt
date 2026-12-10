@@ -1,0 +1,41 @@
+[OK ] La cuenta asistente_lector no tiene privilegios elevados
+[OK ] El usuario no tiene permisos sobre otros objetos
+[OK ] El usuario tiene permiso sobre todas las operaciones
+[OK ] Lectura denegada de datos.credencial_sunat
+      The SELECT permission was denied on the object 'credencial_sunat', database 'EstudioAyniRAG', schema
+[OK ] Lectura denegada de datos.cliente
+      The SELECT permission was denied on the object 'cliente', database 'EstudioAyniRAG', schema 'datos'.
+[OK ] Lectura denegada de datos.contador
+      The SELECT permission was denied on the object 'contador', database 'EstudioAyniRAG', schema 'datos'
+[OK ] Lectura denegada de datos.obligacion
+      The SELECT permission was denied on the object 'obligacion', database 'EstudioAyniRAG', schema 'dato
+[OK ] Lectura denegada de datos.comprobante
+      The SELECT permission was denied on the object 'comprobante', database 'EstudioAyniRAG', schema 'dat
+[OK ] Lectura denegada de datos.honorario
+      The SELECT permission was denied on the object 'honorario', database 'EstudioAyniRAG', schema 'datos
+[OK ] Denegado: Crear objetos
+      CREATE TABLE permission denied in database 'EstudioAyniRAG'.
+[OK ] Denegado: Suplantar al propietario
+      Cannot execute as the database principal because the principal "dbo" does not exist, this type of pr
+[OK ] Denegado: Ejecutar comandos del sistema
+      The EXECUTE permission was denied on the object 'xp_cmdshell', database 'mssqlsystemresource', schem
+[OK ] Denegado: Agregarse a un rol
+      Cannot alter the role 'db_owner', because it does not exist or you do not have permission.
+[OK ] obligaciones: la base rechaza un límite excesivo
+      El límite debe estar entre 1 y 50.
+[OK ] comprobantes: la base rechaza un límite excesivo
+      El límite debe estar entre 1 y 50.
+[OK ] honorarios: la base rechaza un límite excesivo
+      El límite debe estar entre 1 y 50.
+[OK ] resumen_cartera: ejecuta el ejemplo
+      5 filas
+[OK ] obligaciones: ejecuta el ejemplo
+      12 filas
+[OK ] comprobantes: ejecuta el ejemplo
+      8 filas
+[OK ] honorarios: ejecuta el ejemplo
+      7 filas
+[OK ] ficha_cliente: ejecuta el ejemplo
+      1 filas
+
+21/21 comprobaciones correctas.

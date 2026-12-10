@@ -1,0 +1,138 @@
+# =====================================================================
+# DEFINICIÓN DEL NEGOCIO: Estudio Contable Ayni S.A.C. (ficticio)
+# Después de editar ejecute:  py main.py validar
+# =====================================================================
+
+empresa:
+  nombre: "Estudio Contable Ayni S.A.C."
+  rubro: "estudio contable que lleva la contabilidad, las declaraciones tributarias y la planilla de MYPEs"
+
+# "Hoy" para calcular fechas relativas (los datos ficticios se generaron con esta fecha).
+fecha_referencia: "2026-12-10"
+
+documental:
+  descripcion: >
+    Documentos internos del estudio: procedimiento de declaración mensual (calendario de
+    cierre, documentos que se piden al cliente, obligaciones y libros por régimen tributario,
+    qué hacer ante obligaciones vencidas), política de honorarios y cobranza (montos por
+    régimen, vencimiento, cobranza escalonada, suspensión del servicio, atención al cliente,
+    confidencialidad) y guía de comprobantes (estados, causas de observación y cómo
+    subsanarlas, anulación y comunicación de baja).
+  tamano_fragmento: 1000
+  solapamiento: 0
+  fragmentos_contexto: 6
+  umbral_similitud: 0.25
+  omitir_paginas: {}
+
+valores:
+  regimenes: ["nrus", "rer", "rmt", "general"]
+  tipos_obligacion: ["igv_renta", "cuota_nrus", "plame", "libros_electronicos"]
+  estados_obligacion: ["pendiente", "presentada", "vencida"]
+  estados_comprobante: ["valido", "observado", "anulado"]
+  estados_honorario: ["pagado", "pendiente", "vencido"]
+
+codigos:
+  cliente: {patron: "CLI-[0-9]{3}", ejemplo: "CLI-001"}
+  contador: {patron: "CON-[0-9]{2}", ejemplo: "CON-01"}
+
+sustantivos_cantidad: ["obligaciones", "comprobantes", "facturas", "honorarios", "clientes",
+                       "declaraciones", "registros", "filas", "resultados"]
+
+ejemplo_router: >
+  Pregunta "¿Qué obligaciones pendientes tiene CLI-007 y qué documentos hay que pedirle?":
+  ruta hibrida, consulta_documental "documentos que se solicitan al cliente para la declaración
+  mensual" y UNA sola operación: obligaciones con codigo_cliente "CLI-007" y
+  estado_obligacion "pendiente".
+
+# ---------------------------------------------------------------------
+# OPERACIONES AUTORIZADAS (1 vista agregada + 4 procedimientos)
+# El ORDEN de los parámetros es el del procedimiento en 05_procedimientos.sql.
+# ---------------------------------------------------------------------
+operaciones:
+  - nombre: resumen_cartera
+    descripcion: >
+      Totales por contador: clientes a cargo, obligaciones pendientes y vencidas,
+      comprobantes observados y honorarios vencidos.
+    tipo: vista
+    objeto: info.vw_resumen_cartera
+    columnas: [codigo_contador, clientes_a_cargo, obligaciones_pendientes, obligaciones_vencidas,
+               comprobantes_observados, honorarios_vencidos]
+
+  - nombre: obligaciones
+    descripcion: >
+      Obligaciones tributarias y laborales (IGV-Renta, cuota NRUS, PLAME, libros electrónicos)
+      con periodo, fecha de vencimiento y estado. Requiere codigo_cliente, codigo_contador o el
+      par desde/hasta (fechas de vencimiento). Opcionales: tipo_obligacion, estado_obligacion, limite.
+    tipo: procedimiento
+    objeto: api.usp_obligaciones
+    parametros:
+      codigo_cliente: {tipo: codigo, codigo: cliente}
+      codigo_contador: {tipo: codigo, codigo: contador}
+      tipo_obligacion: {tipo: opcion, valores: tipos_obligacion}
+      estado_obligacion: {tipo: opcion, valores: estados_obligacion}
+      desde: {tipo: fecha}
+      hasta: {tipo: fecha}
+      limite: {tipo: entero, minimo: 1, maximo: 50, defecto: 20}
+    requiere_alguno: [[codigo_cliente], [codigo_contador], [desde, hasta]]
+    rango_fechas: {desde: desde, hasta: hasta, max_dias: 366}
+    columnas: [codigo_obligacion, codigo_cliente, razon_social, regimen, codigo_contador, tipo,
+               periodo, fecha_vencimiento, estado, total_coincidencias]
+    enlaces:
+      columnas: [tipo, estado]
+      consulta: "procedimiento y documentos para la obligación {tipo} en estado {estado}"
+    ejemplo: {codigo_cliente: "CLI-001"}
+
+  - nombre: comprobantes
+    descripcion: >
+      Comprobantes electrónicos de un cliente (factura, boleta, nota de crédito, recibo por
+      honorarios) con importe, estado de validación y observación. Requiere codigo_cliente o el
+      par desde/hasta (fechas de emisión). Opcionales: estado_comprobante, limite.
+    tipo: procedimiento
+    objeto: api.usp_comprobantes
+    parametros:
+      codigo_cliente: {tipo: codigo, codigo: cliente}
+      estado_comprobante: {tipo: opcion, valores: estados_comprobante}
+      desde: {tipo: fecha}
+      hasta: {tipo: fecha}
+      limite: {tipo: entero, minimo: 1, maximo: 50, defecto: 20}
+    requiere_alguno: [[codigo_cliente], [desde, hasta]]
+    rango_fechas: {desde: desde, hasta: hasta, max_dias: 366}
+    columnas: [codigo_comprobante, codigo_cliente, tipo_comprobante, serie_numero, fecha_emision,
+               importe, estado, observacion, total_coincidencias]
+    enlaces:
+      columnas: [estado]
+      consulta: "tratamiento de comprobantes en estado {estado}"
+    ejemplo: {codigo_cliente: "CLI-001"}
+
+  - nombre: honorarios
+    descripcion: >
+      Honorarios que el estudio cobra a sus clientes, por periodo, con monto, vencimiento y estado.
+      Requiere codigo_cliente o estado_honorario. Opcional: limite.
+    tipo: procedimiento
+    objeto: api.usp_honorarios
+    parametros:
+      codigo_cliente: {tipo: codigo, codigo: cliente}
+      estado_honorario: {tipo: opcion, valores: estados_honorario, en_pregunta: true}
+      limite: {tipo: entero, minimo: 1, maximo: 50, defecto: 20}
+    requiere_alguno: [[codigo_cliente], [estado_honorario]]
+    columnas: [codigo_cliente, razon_social, codigo_contador, periodo, monto, fecha_vencimiento,
+               estado, total_coincidencias]
+    enlaces:
+      columnas: [estado]
+      consulta: "política de cobranza para honorarios en estado {estado}"
+    ejemplo: {estado_honorario: "vencido"}
+
+  - nombre: ficha_cliente
+    descripcion: >
+      Ficha de un cliente: razón social, régimen tributario, contador asignado, fecha de inicio
+      del servicio y honorario mensual. Obligatorio: codigo_cliente.
+    tipo: procedimiento
+    objeto: api.usp_ficha_cliente
+    parametros:
+      codigo_cliente: {tipo: codigo, codigo: cliente, obligatorio: true}
+    columnas: [codigo_cliente, razon_social, regimen, codigo_contador, fecha_inicio,
+               honorario_mensual, total_coincidencias]
+    enlaces:
+      columnas: [regimen]
+      consulta: "obligaciones, libros y documentos del régimen {regimen}"
+    ejemplo: {codigo_cliente: "CLI-001"}

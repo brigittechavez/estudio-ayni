@@ -1,0 +1,3 @@
+# Dependencias adicionales de la interfaz (además de ../requirements.txt).
+# Instalar con: py -m pip install -r interfaz/requirements.txt
+plotly>=5.24

@@ -1,0 +1,28 @@
+[theme]
+base = "light"
+primaryColor = "#2563eb"
+# Blanco para que los gráficos se vean limpios dentro de las tarjetas; el gris del
+# área principal se pone con CSS en estilos.py.
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f1f3f6"
+textColor = "#111827"
+# Manrope se descarga desde Google Fonts en estilos.py; sin internet se usa la alternativa.
+font = "Manrope, 'Segoe UI', sans-serif"
+headingFont = "Manrope, 'Segoe UI', sans-serif"
+baseRadius = "large"
+buttonRadius = "full"
+borderColor = "#e3e6ec"
+showWidgetBorder = true
+showSidebarBorder = false
+# Paleta categórica en orden fijo (validada para daltonismo en pares adyacentes).
+chartCategoricalColors = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
+
+[theme.sidebar]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f4f7"
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

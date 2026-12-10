@@ -1,0 +1,49 @@
+# SQL Server y creación de la base. Los valores salen de .env
+#   py preparar_entorno.py
+#   docker compose up -d
+#   docker compose wait db-init
+
+services:
+  sqlserver:
+    image: ${IMAGEN_SQLSERVER:-mcr.microsoft.com/mssql/server:2022-latest}
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_MEMORY_LIMIT_MB: "${DB_MEMORIA_MB:-2048}"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Ejecute primero py preparar_entorno.py}
+    ports:
+      - "127.0.0.1:${RAG_DB_PUERTO:-14341}:1433"   # solo accesible desde este equipo
+    volumes:
+      - datos_sql:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "SQLCMDPASSWORD=\"$$MSSQL_SA_PASSWORD\" /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -Q 'SELECT 1' > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  db-init:
+    image: ${IMAGEN_SQLSERVER:-mcr.microsoft.com/mssql/server:2022-latest}
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      SQLCMDPASSWORD: ${MSSQL_SA_PASSWORD:?Ejecute primero py preparar_entorno.py}
+      DB_NOMBRE: ${RAG_DB_NOMBRE:?Falta RAG_DB_NOMBRE en .env}
+      DB_USUARIO: ${RAG_DB_USUARIO:?Falta RAG_DB_USUARIO en .env}
+      DB_PASSWORD: ${RAG_DB_PASSWORD:?Falta RAG_DB_PASSWORD en .env}
+    volumes:
+      - ./base_datos:/sql:ro
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        set -e
+        for archivo in /sql/*.sql; do
+          echo "Aplicando $$archivo"
+          /opt/mssql-tools18/bin/sqlcmd -C -b -I -S sqlserver -U sa -i "$$archivo"
+        done
+        echo "Base de datos lista."
+    restart: "no"
+
+volumes:
+  datos_sql:

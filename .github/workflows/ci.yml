@@ -1,0 +1,64 @@
+# Puertas de calidad: ningún cambio en config/, base_datos/ o app/ se integra sin pasar estas pruebas.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  configuracion:
+    name: Configuración y pruebas unitarias
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Validar YAML, operaciones y sentencias
+        run: python main.py validar
+      - name: Extraer documentos (PDF, DOCX, MD)
+        run: python main.py extraer
+      - name: Pruebas de configuración y seguridad
+        run: python -m pytest pruebas -v
+
+  integracion-sql:
+    name: Integración con SQL Server
+    runs-on: ubuntu-latest
+    needs: configuracion
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar ODBC Driver 18 si falta
+        run: |
+          if ! odbcinst -q -d | grep -q "ODBC Driver 18 for SQL Server"; then
+            curl -fsSL https://packages.microsoft.com/keys/microsoft.asc | sudo gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg
+            echo "deb [arch=amd64 signed-by=/usr/share/keyrings/microsoft-prod.gpg] https://packages.microsoft.com/ubuntu/$(lsb_release -rs)/prod $(lsb_release -cs) main" \
+              | sudo tee /etc/apt/sources.list.d/mssql-release.list
+            sudo apt-get update
+            sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+          fi
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Generar .env con contraseñas aleatorias (sin Azure)
+        run: python preparar_entorno.py
+      - name: Levantar SQL Server y crear la base
+        run: |
+          docker compose up -d
+          docker compose wait db-init
+      - name: Verificar permisos, columnas y contrato
+        run: python main.py verificar
+      - name: Pruebas con la base activa
+        run: python -m pytest pruebas -v
+      - name: Registros de la base si algo falla
+        if: failure()
+        run: docker compose logs
+      - name: Apagar
+        if: always()
+        run: docker compose down -v

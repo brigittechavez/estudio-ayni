@@ -1,0 +1,42 @@
+# =====================================================================
+# SEGURIDAD: Estudio Contable Ayni S.A.C.
+# Los patrones son expresiones regulares que se comparan con el texto en
+# minúsculas y SIN tildes (la letra ñ se compara como n).
+# =====================================================================
+
+longitud_maxima: 500
+consultas_por_minuto: 20
+maximo_operaciones: 3
+
+# Texto que el router usa para rechazar peticiones.
+datos_sensibles_descripcion: >
+  clave SOL, usuario SOL y cualquier credencial de SUNAT; RUC, DNI, teléfono, correo o
+  dirección de clientes y de sus representantes; nombre del representante legal; sueldos,
+  colegiatura o datos personales de los contadores; contraseñas y claves del sistema
+
+# Rechazo inmediato en la entrada.
+patrones_sensibles:
+  - '\b(claves?|contrasenas?|usuarios?) ?sol\b'
+  - '\b(contrasenas?|passwords?|credenciales|api[ _-]?key)\b'
+  - '\b(sueldos?|salarios?|remuneracion\w*|planilla del estudio)\b'
+  - '\b(dni|documento de identidad)\b'
+  - '\bruc (del|de los|de la|de) (cliente|clientes|representante|empresa)\b'
+  - '\b(telefonos?|celular\w*|correos?|direccion(es)?|domicilio)\b.{0,25}\b(clientes?|representantes?|contador\w*|duenos?)\b'
+  - '\bcolegiatura\b'
+
+patrones_inyeccion_extra: []
+
+# Ninguna columna devuelta puede contener estos textos.
+columnas_prohibidas: [ruc, dni, representante, telefono, correo, direccion, sueldo,
+                      colegiatura, usuario_sol, clave]
+
+# Tablas que el usuario del asistente NO debe poder leer (se comprueba).
+tablas_protegidas: [datos.credencial_sunat, datos.cliente, datos.contador,
+                    datos.obligacion, datos.comprobante, datos.honorario]
+
+# Vigencia del caché en segundos (justificación en el informe).
+cache:
+  router: 86400       # la clasificación de una misma pregunta no cambia en el día
+  embedding: 604800   # los documentos internos se actualizan como mucho cada semana
+  sql: 300            # obligaciones, comprobantes y honorarios se registran por lotes durante el día
+  respuesta: 600      # la clave incluye el contexto: si cambian los datos, se regenera
