@@ -79,12 +79,16 @@ jobs:
           cfg = cargar_configuracion_db()
           c = pyodbc.connect(cadena_conexion(cfg), autocommit=True)
           print(f"::error::pyodbc {pyodbc.version} driver {c.getinfo(pyodbc.SQL_DRIVER_VER)} locale {locale.setlocale(locale.LC_ALL)}")
-          for q in ["SELECT CAST(1.5 AS DECIMAL(10,2))", "SELECT CAST(N'abc' AS NVARCHAR(400))",
-                    "SELECT CAST('2026-12-10' AS DATE)", "EXEC api.usp_ficha_cliente @codigo_cliente = N'CLI-011'"]:
+          q = "EXEC api.usp_ficha_cliente @codigo_cliente = ?"
+          for nombre, timeout, conparam in [("sin_param", 0, False), ("param", 0, True),
+                                             ("timeout", 8, False), ("param+timeout", 8, True)]:
+              c.timeout = timeout
               try:
-                  print(f"::error::OK {q[:40]} -> {c.cursor().execute(q).fetchall()[:1]}")
+                  cur = c.cursor()
+                  cur.execute(q.replace("?", "N'CLI-011'"), ()) if not conparam else cur.execute(q, ("CLI-011",))
+                  print(f"::error::OK {nombre} -> {cur.fetchmany(50)}")
               except Exception as e:
-                  print(f"::error::FALLA {q[:40]} -> {type(e).__name__} {e.args}")
+                  print(f"::error::FALLA {nombre} -> {type(e).__name__} {e.args}")
           PY
       - name: Pruebas con la base activa
         run: python -m pytest pruebas -v
