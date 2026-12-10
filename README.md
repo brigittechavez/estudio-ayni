@@ -125,5 +125,3 @@ Proyecto desarrollado en el curso de NLP de la maestría.
 - Secretos en `.env` y certificado autofirmado: pensado para entorno local. En producción correspondería un gestor de secretos y un AI gateway.
 - El conjunto dorado es pequeño (23 casos). Para producción haría falta ampliarlo y medir también la fidelidad de las respuestas a sus fuentes.
 - Todos los datos son ficticios.
-#   e s t u d i o - a y n i  
- 
